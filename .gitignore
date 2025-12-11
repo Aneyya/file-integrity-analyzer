@@ -1,0 +1,16 @@
+# Python cache files
+__pycache__/
+*.py[cod]
+
+# Virtual environment
+.venv/
+.idea/
+*.egg-info/
+
+# Snapshots and reports
+snapshots/
+reports/
+
+# System files
+.DS_Store
+Thumbs.db
