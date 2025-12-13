@@ -37,7 +37,7 @@ def save_snapshot(snapshot: dict, directory: str):
 
     data = {
         "directory": directory,
-        "timestamp": datetime.now().isoformat(),
+        "timestamp": datetime.now().strftime("%d-%m-%Y %H:%M:%S"),
         "files": snapshot
     }
 
@@ -63,9 +63,9 @@ def compare_snapshots(old: dict, new: dict):
     new_files = set(new.keys())
 
     added = list(new_files - old_files)
-    removed = (old_files - new_files)
-
+    removed = list(old_files - new_files)
     modified = []
+
     for f in old_files & new_files:
         if old[f] != new[f]:
             modified.append(f)
@@ -75,3 +75,36 @@ def compare_snapshots(old: dict, new: dict):
         "removed": removed,
         "modified": modified
     }
+
+#Save or update scan report, new scans are appended to the 'scans' list.
+def save_scan_report(directory: str, diff: dict):
+    filename = get_name(directory)
+    report_path = os.path.join(report_dir, filename)
+
+    scan_entry = {
+        "scan_time": datetime.now().strftime("%d-%m-%Y %H:%M:%S"),
+        "summary": {
+            "added": len(diff["added"]),
+            "removed": len(diff["removed"]),
+            "modified": len(diff["modified"])
+        },
+        "details": diff
+    }
+
+    if os.path.exists(report_path):
+        with open(report_path, "r") as f:
+            report_data = json.load(f)
+    else:
+        report_data = {
+            "directory": directory,
+            "scans": []
+        }
+
+    report_data["scans"].append(scan_entry)
+
+    with open(report_path, "w", encoding="utf-8") as f:
+        json.dump(report_data, f, indent=4)
+
+
+    print(f"\nScan report updated")
+    return report_path

@@ -38,9 +38,11 @@ def compare_scan():
     print("Removed: ", len(diff["removed"]))
     print("Modified: ", len(diff["modified"]))
 
-    # Save updated snapshot
+    # Save updated snapshot and report
     save_snapshot(new_snapshot, directory)
-    print("\nNew snapshot saved.\n")
+    report_path = save_scan_report(directory, diff)
+    print("\nNew update snapshot saved.\n")
+    print(f"Scan report: {report_path}\n")
 
 def main():
     print("---- Offline File Integrity Checker -----\n")
