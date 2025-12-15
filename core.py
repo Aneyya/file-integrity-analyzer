@@ -22,7 +22,11 @@ def scan_directory(directory: str):
     for root, _, files in os.walk(directory):
         for f in files:
             full_path=os.path.join(root, f)
-            result[full_path]=compute_file_hash(full_path)
+            try:
+                result[full_path]=compute_file_hash(full_path)
+            except (PermissionError, OSError):
+                continue
+
     return result
 
 def get_name(directory: str):
@@ -41,7 +45,7 @@ def save_snapshot(snapshot: dict, directory: str):
         "files": snapshot
     }
 
-    with open(snapshot_path, "w") as f: # Write snapshot JSON
+    with open(snapshot_path, "w", encoding="utf-8") as f: # Write snapshot JSON
         json.dump(data, f, indent=4)
 
     return snapshot_path
@@ -53,9 +57,9 @@ def load_snapshot_directory(target_dir: str):
     if not os.path.exists(path):
         return None, None # No snapshot found for this folder
 
-    with open(path) as f:
+    with open(path, "r", encoding="utf-8") as f:
         data = json.load(f)
-        return data["files"], data["directory"]
+        return data["files"]
 
 
 def compare_snapshots(old: dict, new: dict):
@@ -92,7 +96,7 @@ def save_scan_report(directory: str, diff: dict):
     }
 
     if os.path.exists(report_path):
-        with open(report_path, "r") as f:
+        with open(report_path, "r", encoding="utf-8") as f:
             report_data = json.load(f)
     else:
         report_data = {
@@ -106,5 +110,5 @@ def save_scan_report(directory: str, diff: dict):
         json.dump(report_data, f, indent=4)
 
 
-    print(f"\nScan report updated")
+    print(f"Scan report updated")
     return report_path
