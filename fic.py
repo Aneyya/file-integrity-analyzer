@@ -1,79 +1,87 @@
-import os, json
-from core import (scan_directory,
-                  save_snapshot,
-                  compare_snapshots,
-                  load_snapshot_directory,
-                  save_scan_report)
+import json
+from pathlib import Path
+import core as cr
 
 
 def run_scan():
     print("\n---- New scan -----\n")
-    directory = input("Enter directory to scan: ")
+    directory = input("Enter directory to scan: ").strip().strip('"')
+
+    if not Path(directory).is_dir():
+        print(f"\nDirectory does not exist: {directory}\n")
+        return
 
     print("\nScanning directory...\n")
-    snapshot = scan_directory(directory)
+    snapshot = cr.scan_directory(directory)
 
     print(f"Found {len(snapshot)} files. Saving snapshot...\n")
-    path = save_snapshot(snapshot, directory)
+    path = cr.save_snapshot(snapshot, directory)
 
-    print(f"Snapshot save to: {path}\n")
+    print(f"Snapshot saved to: {path}\n")
 
-def compare_directory(directory: str, read_only: bool):
-    # Load snapshot for directory
-    old_snapshot = load_snapshot_directory(directory)
+
+def compare_directory(directory, read_only):
+    old_snapshot = cr.load_snapshot_directory(directory)
 
     print(f"\nScanning directory {directory} ...")
-    new_snapshot = scan_directory(directory)
+    new_snapshot = cr.scan_directory(directory)
 
     if old_snapshot is None:
         print("\nNo previous snapshot found for this directory.")
         print("Saving first snapshot now...")
-        save_snapshot(new_snapshot, directory)
+        cr.save_snapshot(new_snapshot, directory)
         print("No data to compare.\n")
         return
 
-    # Compare with old snapshot
-    diff = compare_snapshots(old_snapshot, new_snapshot)
+    diff = cr.compare_snapshots(old_snapshot, new_snapshot)
 
     print("\n---- Changes since last scan -----\n")
-    print("Added: ", len(diff["added"]))
-    print("Removed: ", len(diff["removed"]))
-    print("Modified: ", len(diff["modified"]))
+    print("Added:", len(diff.get("added", [])))
+    print("Removed:", len(diff.get("removed", [])))
+    print("Modified:", len(diff.get("modified", [])))
+    print("Metadata changed:", len(diff.get("metadata_changed", [])))
 
     if not read_only:
-        answer = input("\nDo you want update the snapshot (y/n): ")
+        answer = input("\nDo you want to update the snapshot (y/n): ").strip().lower()
         if answer == "y":
-            # Save updated snapshot
-            save_snapshot(new_snapshot, directory)
+            cr.save_snapshot(new_snapshot, directory)
             print("\nSnapshot updated.\n")
         else:
             print("\nSnapshot not updated.\n")
     else:
         print("\nSnapshot not updated (Read-Only Mode).\n")
 
-    # Always add scan changes to report
-    report_path = save_scan_report(directory, diff)
+    report_path = cr.save_scan_report(directory, diff)
     print(f"Scan report: {report_path}\n")
 
+
 def compare_scan():
-    print ("\n---- Compare scan -----\n")
-    directory = input("Enter directory to compare: ")
+    print("\n---- Compare scan -----\n")
+    directory = input("Enter directory to compare: ").strip()
+    if not Path(directory).is_dir():
+        print(f"\nDirectory does not exist: {directory}\n")
+        return
+
     compare_directory(directory, False)
+
 
 def compare_all_snapshots():
     print("\n---- Compare all saved snapshots -----\n")
 
-    snapshot_files = os.listdir("snapshots")
+    snapshot_files = sorted(cr.SNAPSHOT_DIR.glob("*.json"))
 
     if not snapshot_files:
         print("No snapshots found.")
         return
 
-    for file in snapshot_files:
-        path = os.path.join("snapshots", file)
+    for path in snapshot_files:
         with open(path, "r", encoding="utf-8") as f:
             data = json.load(f)
             directory = data["directory"]
+
+        if not Path(directory).is_dir():
+            print(f"Skipping missing directory: {directory}\n")
+            continue
 
         compare_directory(directory, True)
 
@@ -88,7 +96,7 @@ def main():
         print("3. Compare all saved snapshots\n")
         print("4. Exit \n")
 
-        choice = input("Select option: ")
+        choice = input("Select option: ").strip()
 
         if choice == "1":
             run_scan()

@@ -1,106 +1,135 @@
-import os, json
-import hashlib
+import os, json, hashlib
 from datetime import datetime
+from pathlib import Path
 
-snapshot_dir = "snapshots"
-report_dir = "reports"
+SNAPSHOT_DIR = Path("snapshots")
+REPORT_DIR = Path("reports")
 
 # Create folders if not exist
-os.makedirs(snapshot_dir, exist_ok=True)
-os.makedirs(report_dir, exist_ok=True)
+SNAPSHOT_DIR.mkdir(parents=True, exist_ok=True)
+REPORT_DIR.mkdir(parents=True, exist_ok=True)
 
-def compute_file_hash(path:str):
-    sha = hashlib.sha256() # Create hash object
+
+def compute_file_hash(path) -> str:
+    sha = hashlib.sha256()
     with open(path, "rb") as f:
         while chunk := f.read(8192):
             sha.update(chunk)
-    return sha.hexdigest() # Return hash string
+    return sha.hexdigest()
 
-# Scan a directory recursively
-def scan_directory(directory: str):
+def collect_file_state(path) -> dict:
+    """Collects SHA-256 hash and basic filesystem metadata for a single file."""
+    stat_info = os.stat(path)
+    return {
+        "sha256": compute_file_hash(path),
+        "size": stat_info.st_size,
+        "created_at": stat_info.st_birthtime,
+        "modified_at": stat_info.st_mtime,
+        "attributes": stat_info.st_file_attributes
+    }
+
+
+def scan_directory(directory) -> dict:
+    """Scans a directory recursively and returns state metadata for each file."""
     result = {}
-    for root, _, files in os.walk(directory):
-        for f in files:
-            full_path=os.path.join(root, f)
-            try:
-                result[full_path]=compute_file_hash(full_path)
-            except (PermissionError, OSError):
-                continue
+    base_path = Path(directory)
+
+    for item in base_path.rglob("*"):
+        if not item.is_file():
+            continue
+        try:
+            full_path = str(item)
+            result[full_path] = collect_file_state(item)
+        except (PermissionError, OSError):
+            continue
 
     return result
 
-def get_name(directory: str):
-    folder_name = os.path.basename(directory.rstrip("\\/"))
-    short_hash = hashlib.sha1(directory.encode("utf-8")).hexdigest()[:8]
-
+def get_name(directory) -> str:
+    normalized = str(directory).rstrip("\\/")
+    folder_name = Path(normalized).name
+    short_hash = hashlib.sha1(normalized.encode("utf-8")).hexdigest()[:8]
     return f"{folder_name}_{short_hash}.json"
 
-def save_snapshot(snapshot: dict, directory: str):
-    filename = get_name(directory) # Each snapshot file is named by directory.
-    snapshot_path = os.path.join(snapshot_dir, filename)
+def save_snapshot(snapshot: dict, directory) -> str:
+    snapshot_path = SNAPSHOT_DIR / get_name(directory)
 
     data = {
-        "directory": directory,
-        "timestamp": datetime.now().strftime("%d-%m-%Y %H:%M:%S"),
+        "directory": str(directory),
+        "timestamp": datetime.now().isoformat(timespec="seconds"),
         "files": snapshot
     }
 
-    with open(snapshot_path, "w", encoding="utf-8") as f: # Write snapshot JSON
+    with open(snapshot_path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=4)
 
-    return snapshot_path
+    return str(snapshot_path)
 
-def load_snapshot_directory(target_dir: str):
-    name = get_name(target_dir)
-    path = os.path.join(snapshot_dir, name)
+def load_snapshot_directory(target_dir) -> dict | None:
+    path = SNAPSHOT_DIR / get_name(target_dir)
 
-    if not os.path.exists(path):
-        return None # No snapshot found for this folder
+    if not path.exists():
+        return None
 
     with open(path, "r", encoding="utf-8") as f:
         data = json.load(f)
         return data["files"]
 
 
-def compare_snapshots(old: dict, new: dict):
+def compare_snapshots(old: dict, new: dict) -> dict:
     old_files = set(old.keys())
     new_files = set(new.keys())
 
-    added = list(new_files - old_files)
-    removed = list(old_files - new_files)
+    added = sorted(new_files - old_files)
+    removed = sorted(old_files - new_files)
     modified = []
+    metadata_changed = []
 
-    for f in old_files & new_files:
-        if old[f] != new[f]:
+    for f in sorted(old_files & new_files):
+        old_entry = old[f]
+        new_entry = new[f]
+
+        # Backward compatibility if an old snapshot stored only a hash string
+        if isinstance(old_entry, str):
+            if old_entry != new_entry["sha256"]:
+                modified.append(f)
+            continue
+
+        if old_entry["sha256"] != new_entry["sha256"]:
             modified.append(f)
+
+        elif (old_entry.get("created_at") != new_entry.get("created_at")
+              or old_entry.get("modified_at") != new_entry.get("modified_at")
+              or old_entry.get("attributes") != new_entry.get("attributes")): 
+            metadata_changed.append(f)
 
     return {
         "added": added,
         "removed": removed,
-        "modified": modified
+        "modified": modified,
+        "metadata_changed": metadata_changed,
     }
 
-#Save or update scan report, new scans are appended to the 'scans' list.
-def save_scan_report(directory: str, diff: dict):
-    filename = get_name(directory)
-    report_path = os.path.join(report_dir, filename)
+def save_scan_report(directory, diff: dict) -> str:
+    report_path = REPORT_DIR / get_name(directory)
 
     scan_entry = {
-        "scan_time": datetime.now().strftime("%d-%m-%Y %H:%M:%S"),
+        "scan_time": datetime.now().isoformat(timespec="seconds"),
         "summary": {
-            "added": len(diff["added"]),
-            "removed": len(diff["removed"]),
-            "modified": len(diff["modified"])
+            "added": len(diff.get("added", [])),
+            "removed": len(diff.get("removed", [])),
+            "modified": len(diff.get("modified", [])),
+            "metadata_changed": len(diff.get("metadata_changed", []))
         },
         "details": diff
     }
 
-    if os.path.exists(report_path):
+    if report_path.exists():
         with open(report_path, "r", encoding="utf-8") as f:
             report_data = json.load(f)
     else:
         report_data = {
-            "directory": directory,
+            "directory": str(directory),
             "scans": []
         }
 
@@ -111,4 +140,4 @@ def save_scan_report(directory: str, diff: dict):
 
 
     print(f"Scan report updated")
-    return report_path
+    return str(report_path)
