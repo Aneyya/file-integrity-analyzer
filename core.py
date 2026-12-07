@@ -55,7 +55,7 @@ def load_snapshot_directory(target_dir: str):
     path = os.path.join(snapshot_dir, name)
 
     if not os.path.exists(path):
-        return None, None # No snapshot found for this folder
+        return None # No snapshot found for this folder
 
     with open(path, "r", encoding="utf-8") as f:
         data = json.load(f)
