@@ -1,115 +1,147 @@
-import json
+import argparse, json, sys
 from pathlib import Path
-import core as cr
+from analyzer.engine import analyze_file
+import core 
 
 
-def run_scan():
-    print("\n---- New scan -----\n")
-    directory = input("Enter directory to scan: ").strip().strip('"')
+def cmd_scan(args: argparse.Namespace) -> int:
+    target = Path(args.directory).resolve()
+    if not target.exists() or not target.is_dir():
+        print(f"Error: Directory not found: {target}", file=sys.stderr)
+        return 1
 
-    if not Path(directory).is_dir():
-        print(f"\nDirectory does not exist: {directory}\n")
-        return
-
-    print("\nScanning directory...\n")
-    snapshot = cr.scan_directory(directory)
-
-    print(f"Found {len(snapshot)} files. Saving snapshot...\n")
-    path = cr.save_snapshot(snapshot, directory)
-
-    print(f"Snapshot saved to: {path}\n")
-
-
-def compare_directory(directory, read_only):
-    old_snapshot = cr.load_snapshot_directory(directory)
-
-    print(f"\nScanning directory {directory} ...")
-    new_snapshot = cr.scan_directory(directory)
+    print(f"Scanning directory: {target} ...")
+    current_snapshot = core.scan_directory(target)
+    old_snapshot = core.load_snapshot_directory(target)
 
     if old_snapshot is None:
-        print("\nNo previous snapshot found for this directory.")
-        print("Saving first snapshot now...")
-        cr.save_snapshot(new_snapshot, directory)
-        print("No data to compare.\n")
-        return
+        snap_path = core.save_snapshot(current_snapshot, target)
+        print(f"Baseline snapshot created ({len(current_snapshot)} files) -> {snap_path}")
+        return 0
 
-    diff = cr.compare_snapshots(old_snapshot, new_snapshot)
+    diff = core.compare_snapshots(old_snapshot, current_snapshot)
+    total_changes = (
+        len(diff["added"])
+        + len(diff["removed"])
+        + len(diff["modified"])
+        + len(diff["metadata_changed"])
+    )
 
-    print("\n---- Changes since last scan -----\n")
-    print("Added:", len(diff.get("added", [])))
-    print("Removed:", len(diff.get("removed", [])))
-    print("Modified:", len(diff.get("modified", [])))
-    print("Metadata changed:", len(diff.get("metadata_changed", [])))
+    print(
+        f"Changes detected -> Added: {len(diff['added'])}, "
+        f"Removed: {len(diff['removed'])}, "
+        f"Modified: {len(diff['modified'])}, "
+        f"Metadata changed: {len(diff['metadata_changed'])}"
+    )
 
-    if not read_only:
-        answer = input("\nDo you want to update the snapshot (y/n): ").strip().lower()
-        if answer == "y":
-            cr.save_snapshot(new_snapshot, directory)
-            print("\nSnapshot updated.\n")
-        else:
-            print("\nSnapshot not updated.\n")
+    if total_changes > 0:
+        core.save_scan_report(target, diff)
+        core.save_snapshot(current_snapshot, target)
     else:
-        print("\nSnapshot not updated (Read-Only Mode).\n")
+        print("No integrity or metadata changes detected.")
 
-    report_path = cr.save_scan_report(directory, diff)
-    print(f"Scan report: {report_path}\n")
-
-
-def compare_scan():
-    print("\n---- Compare scan -----\n")
-    directory = input("Enter directory to compare: ").strip()
-    if not Path(directory).is_dir():
-        print(f"\nDirectory does not exist: {directory}\n")
-        return
-
-    compare_directory(directory, False)
+    return 0
 
 
-def compare_all_snapshots():
-    print("\n---- Compare all saved snapshots -----\n")
+def cmd_inspect(args: argparse.Namespace) -> int:
+    target = Path(args.file).resolve()
+    if not target.exists() or not target.is_file():
+        print(f"Error: File not found: {target}", file=sys.stderr)
+        return 1
 
-    snapshot_files = sorted(cr.SNAPSHOT_DIR.glob("*.json"))
+    result = analyze_file(target)
 
-    if not snapshot_files:
-        print("No snapshots found.")
-        return
+    if args.json:
+        print(json.dumps(result, indent=2))
+        return 0
 
-    for path in snapshot_files:
-        with open(path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-            directory = data["directory"]
+    insp = result.get("inspection", {})
+    meta = result.get("metadata", {})
+    pe = result.get("pe_headers")
+    obs = result.get("all_observations", [])
 
-        if not Path(directory).is_dir():
-            print(f"Skipping missing directory: {directory}\n")
-            continue
+    print(f"File         : {result['file_path']}")
+    print(f"Extension    : {insp.get('extension') or 'None'} | Magic: {insp.get('magic_hex') or 'Unknown'}")
+    print(f"Entropy      : {insp.get('shannon_entropy', 'N/A')}")
+    print(f"Created      : {meta.get('created_at')} | Modified: {meta.get('modified_at')}")
+    print(f"Attributes   : {', '.join(meta.get('attributes', [])) or 'None'}")
 
-        compare_directory(directory, True)
+    ads_streams = meta.get("ads_streams", [])
+    if ads_streams:
+        streams = ", ".join(f"{s['name']} ({s['size']} B)" for s in ads_streams)
+        print(f"NTFS ADS     : {streams}")
 
-    print("\n All snapshots processed.\n")
+    if pe:
+        print(
+            f"PE Header    : {pe['format']} | {pe['machine']} | "
+            f"{pe['binary_type']} | Subsystem: {pe['subsystem']} | "
+            f"Sections: {pe['section_count']}"
+        )
 
-def main():
-    print("---- Offline File Integrity Checker -----\n")
+    print(f"Observations : {', '.join(obs) if obs else 'None'}")
+    return 0
 
-    while True:
-        print("1. Run basic scan \n")
-        print("2. Run and compare scan \n")
-        print("3. Compare all saved snapshots\n")
-        print("4. Exit \n")
 
-        choice = input("Select option: ").strip()
+def cmd_report(args: argparse.Namespace) -> int:
+    target = Path(args.directory).resolve()
+    target_report_dir = core.get_report_dir(target, create=False)
+    json_path = target_report_dir / "report.json"
+    txt_path = target_report_dir / "report.txt"
 
-        if choice == "1":
-            run_scan()
-        elif choice == "2":
-            compare_scan()
-        elif choice == "3":
-            compare_all_snapshots()
-        elif choice == "4":
-            print("\nGoodbye :))")
-            break
-        else:
-            print("Invalid option! Try again :)) \n")
+    if args.json:
+        if not json_path.exists():
+            print(f"No JSON report found for: {target}", file=sys.stderr)
+            return 1
+        print(json_path.read_text(encoding="utf-8"))
+        return 0
+
+    if not txt_path.exists():
+        print(f"No text report found for: {target}", file=sys.stderr)
+        return 1
+
+    print(txt_path.read_text(encoding="utf-8"))
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="fic",
+        description="Offline File Integrity Checker & Static Analyzer for Windows",
+    )
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    scan_parser = subparsers.add_parser(
+        "scan", help="Create a baseline snapshot or compare a directory against its snapshot"
+    )
+    scan_parser.add_argument("directory", help="Path to the directory to monitor")
+    scan_parser.set_defaults(func=cmd_scan)
+
+    inspect_parser = subparsers.add_parser(
+        "inspect", help="Run read-only static analysis on a single file"
+    )
+    inspect_parser.add_argument("file", help="Path to the file to inspect")
+    inspect_parser.add_argument(
+        "--json", action="store_true", help="Output full analysis result as JSON"
+    )
+    inspect_parser.set_defaults(func=cmd_inspect)
+
+    report_parser = subparsers.add_parser(
+        "report", help="Display the latest integrity report for a directory"
+    )
+    report_parser.add_argument("directory", help="Path to the monitored directory")
+    report_parser.add_argument(
+        "--json", action="store_true", help="Output full scan history as JSON"
+    )
+    report_parser.set_defaults(func=cmd_report)
+
+    return parser
+
+
+def main() -> int:
+    parser = build_parser()
+    args = parser.parse_args()
+    return args.func(args)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

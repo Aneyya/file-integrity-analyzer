@@ -9,3 +9,4 @@ __pycache__/
 # Snapshots and reports
 snapshots/
 reports/
+samples/

@@ -21,7 +21,7 @@ SUBSYSTEM_TYPES = {
 IMAGE_FILE_DLL = 0x2000
 
 
-def _bytes_entropy(data: bytes) -> float:
+def bytes_entropy(data: bytes) -> float:
     """Calculates Shannon entropy for a raw byte buffer."""
     if not data:
         return 0.0
@@ -101,7 +101,7 @@ def parse_pe_headers(path) -> dict | None:
         sec_entropy = 0.0
         if raw_size > 0 and raw_ptr + raw_size <= len(data):
             sec_bytes = data[raw_ptr:raw_ptr + raw_size]
-            sec_entropy = _bytes_entropy(sec_bytes)
+            sec_entropy = bytes_entropy(sec_bytes)
 
         sections.append({
             "name": sec_name,
