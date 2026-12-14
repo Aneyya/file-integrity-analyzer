@@ -14,7 +14,7 @@ English documentation is available in [README.md](README.md).
 
 ## Struktura projektu
 
-    file_integrity_checker/
+    file_integrity_analyzer/
     ├── analyzer/
     │   ├── engine.py         # Orkiestrator łączący wszystkie moduły analizy statycznej
     │   ├── file_inspect.py   # Entropia Shannona, magic bytes, RTLO i podwójne rozszerzenia
@@ -30,24 +30,34 @@ English documentation is available in [README.md](README.md).
 
 ## Użycie
 
-    # 1. Utwórz bazowy snapshot (pierwsze uruchomienie) lub przeskanuj katalog pod kątem zmian
-    python fic.py scan C:\\sciezka\\do\\katalogu
+### 1. Utwórz bazowy snapshot (pierwsze uruchomienie) lub przeskanuj katalog pod kątem zmian
+``` bash
+python fic.py scan C:\\sciezka\\do\\katalogu
+```
 
-    # 2. Wykonaj statyczną analizę pojedynczego pliku lub całego katalogu w trybie tylko do odczytu
-    python fic.py inspect C:\\sciezka\\do\\pliku.exe
-    python fic.py inspect C:\\sciezka\\do\\katalogu
-    python fic.py inspect C:\\sciezka\\do\\pliku.exe --json
+### 2. Wykonaj statyczną analizę pojedynczego pliku lub całego katalogu w trybie tylko do odczytu
+``` bash
+python fic.py inspect C:\\sciezka\\do\\pliku.exe
+python fic.py inspect C:\\sciezka\\do\\katalogu
+python fic.py inspect C:\\sciezka\\do\\pliku.exe --json
+```
 
-    # 3. Wyświetl najnowszy raport integralności dla monitorowanego katalogu
-    python fic.py report C:\\sciezka\\do\\katalogu
-    python fic.py report C:\\sciezka\\do\\katalogu --json
+### 3. Wyświetl najnowszy raport integralności dla monitorowanego katalogu
+``` bash
+python fic.py report C:\\sciezka\\do\\katalogu
+python fic.py report C:\\sciezka\\do\\katalogu --json
+``` 
 
 ## Uruchamianie testów
 
-    # Wygeneruj lokalne próbki testowe (opcjonalnie — testy generują je też automatycznie)
-    python tests/setup_samples.py
+### Wygeneruj lokalne próbki testowe (opcjonalnie — testy generują je też automatycznie)
+``` bash
+python tests/setup_samples.py
+```
 
-    # Uruchom zestaw testów automatycznych
+### Uruchom zestaw testów automatycznych
+``` bash
     python -m unittest discover -s tests -v
+```
 
 **Uwaga:** Próbki generowane w `tests/samples/` zawierają syntetyczne nagłówki `MZ` oraz znaki Unicode RTLO na potrzeby testów parsera i są wykluczone z Gita w `.gitignore`, aby uniknąć fałszywych alarmów programów antywirusowych.

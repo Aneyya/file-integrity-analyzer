@@ -14,7 +14,7 @@ Polska wersja dokumentacji znajduje się w pliku [README_PL.md](README_PL.md).
 
 ## Project Structure
 
-    file_integrity_checker/
+    file_integrity_analyzer/
     ├── analyzer/
     │   ├── engine.py         # Orchestrates all static analysis modules
     │   ├── file_inspect.py   # Entropy, magic bytes, RTLO, and double-extension checks
@@ -30,24 +30,31 @@ Polska wersja dokumentacji znajduje się w pliku [README_PL.md](README_PL.md).
 
 ## Usage
 
-    # 1. Create a baseline snapshot (first run) or scan for changes (subsequent runs)
-    python fic.py scan C:\\path\\to\\directory
-
-    # 2. Run read-only static analysis on a single file or recursively on a directory
-    python fic.py inspect C:\\path\\to\\file.exe
-    python fic.py inspect C:\\path\\to\\directory
-    python fic.py inspect C:\\path\\to\\file.exe --json
-
-    # 3. View the latest integrity report for a monitored directory
-    python fic.py report C:\\path\\to\\directory
-    python fic.py report C:\\path\\to\\directory --json
+### 1. Create a baseline snapshot (first run) or scan for changes (subsequent runs)
+``` bash
+python fic.py scan C:\\path\\to\\directory
+```
+### 2. Run read-only static analysis on a single file or recursively on a directory
+``` bash
+python fic.py inspect C:\\path\\to\\file.exe
+python fic.py inspect C:\\path\\to\\directory
+python fic.py inspect C:\\path\\to\\file.exe --json
+```
+### 3. View the latest integrity report for a monitored directory
+``` bash
+python fic.py report C:\\path\\to\\directory
+python fic.py report C:\\path\\to\\directory --json
+``` 
 
 ## Running Tests
 
-    # Generate local test fixtures (optional, also triggered automatically by tests)
-    python tests/setup_samples.py
-
-    # Run the automated test suite
+### Generate local test fixtures (optional, also triggered automatically by tests)
+``` bash
+python tests/setup_samples.py
+```
+### Run the automated test suite
+``` bash
     python -m unittest discover -s tests -v
+```
 
 **Note:** Test fixtures generated in `tests/samples/` contain synthetic `MZ` headers and Unicode RTLO characters for parser testing and are excluded from Git via `.gitignore` to avoid antivirus false positives.
