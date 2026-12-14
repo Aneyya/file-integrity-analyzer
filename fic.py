@@ -42,19 +42,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
 
     return 0
 
-
-def cmd_inspect(args: argparse.Namespace) -> int:
-    target = Path(args.file).resolve()
-    if not target.exists() or not target.is_file():
-        print(f"Error: File not found: {target}", file=sys.stderr)
-        return 1
-
-    result = analyze_file(target)
-
-    if args.json:
-        print(json.dumps(result, indent=2))
-        return 0
-
+def print_single_inspection(result: dict) -> None:
     insp = result.get("inspection", {})
     meta = result.get("metadata", {})
     pe = result.get("pe_headers")
@@ -79,7 +67,36 @@ def cmd_inspect(args: argparse.Namespace) -> int:
         )
 
     print(f"Observations : {', '.join(obs) if obs else 'None'}")
-    return 0
+
+
+def cmd_inspect(args: argparse.Namespace) -> int:
+    target = Path(args.target).resolve()
+    if not target.exists():
+        print(f"Error: Path not found: {target}", file=sys.stderr)
+        return 1
+
+    if target.is_file():
+        result = analyze_file(target)
+        if args.json:
+            print(json.dumps(result, indent=2))
+        else:
+            print_single_inspection(result)
+        return 0
+
+    if target.is_dir():
+        files = sorted(p for p in target.rglob("*") if p.is_file())
+        results = [analyze_file(f) for f in files]
+        if args.json:
+            print(json.dumps(results, indent=2))
+        else:
+            for idx, res in enumerate(results):
+                if idx > 0:
+                    print("-" * 60)
+                print_single_inspection(res)
+        return 0
+
+    print(f"Error: Unsupported path type: {target}", file=sys.stderr)
+    return 1
 
 
 def cmd_report(args: argparse.Namespace) -> int:
@@ -117,9 +134,9 @@ def build_parser() -> argparse.ArgumentParser:
     scan_parser.set_defaults(func=cmd_scan)
 
     inspect_parser = subparsers.add_parser(
-        "inspect", help="Run read-only static analysis on a single file"
+        "inspect", help="Run read-only static analysis on a single file or recursively on a directory"
     )
-    inspect_parser.add_argument("file", help="Path to the file to inspect")
+    inspect_parser.add_argument("target", help="Path to a file or directory to inspect")
     inspect_parser.add_argument(
         "--json", action="store_true", help="Output full analysis result as JSON"
     )

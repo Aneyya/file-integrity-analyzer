@@ -33,8 +33,9 @@ English documentation is available in [README.md](README.md).
     # 1. Utwórz bazowy snapshot (pierwsze uruchomienie) lub przeskanuj katalog pod kątem zmian
     python fic.py scan C:\\sciezka\\do\\katalogu
 
-    # 2. Wykonaj statyczną analizę pojedynczego pliku w trybie tylko do odczytu
+    # 2. Wykonaj statyczną analizę pojedynczego pliku lub całego katalogu w trybie tylko do odczytu
     python fic.py inspect C:\\sciezka\\do\\pliku.exe
+    python fic.py inspect C:\\sciezka\\do\\katalogu
     python fic.py inspect C:\\sciezka\\do\\pliku.exe --json
 
     # 3. Wyświetl najnowszy raport integralności dla monitorowanego katalogu

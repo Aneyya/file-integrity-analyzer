@@ -33,8 +33,9 @@ Polska wersja dokumentacji znajduje się w pliku [README_PL.md](README_PL.md).
     # 1. Create a baseline snapshot (first run) or scan for changes (subsequent runs)
     python fic.py scan C:\\path\\to\\directory
 
-    # 2. Run read-only static analysis on a single file
+    # 2. Run read-only static analysis on a single file or recursively on a directory
     python fic.py inspect C:\\path\\to\\file.exe
+    python fic.py inspect C:\\path\\to\\directory
     python fic.py inspect C:\\path\\to\\file.exe --json
 
     # 3. View the latest integrity report for a monitored directory
