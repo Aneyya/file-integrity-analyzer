@@ -57,7 +57,7 @@ python tests/setup_samples.py
 
 ### Uruchom zestaw testów automatycznych
 ``` bash
-    python -m unittest discover -s tests -v
+python -m unittest discover -s tests -v
 ```
 
 **Uwaga:** Próbki generowane w `tests/samples/` zawierają syntetyczne nagłówki `MZ` oraz znaki Unicode RTLO na potrzeby testów parsera i są wykluczone z Gita w `.gitignore`, aby uniknąć fałszywych alarmów programów antywirusowych.

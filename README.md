@@ -54,7 +54,7 @@ python tests/setup_samples.py
 ```
 ### Run the automated test suite
 ``` bash
-    python -m unittest discover -s tests -v
+python -m unittest discover -s tests -v
 ```
 
 **Note:** Test fixtures generated in `tests/samples/` contain synthetic `MZ` headers and Unicode RTLO characters for parser testing and are excluded from Git via `.gitignore` to avoid antivirus false positives.
